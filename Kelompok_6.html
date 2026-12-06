@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NIGHT PIXEL OPS // OAK Computational Photography</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-sky: #070b19;
+    --neon-cyan: #00f0ff;
+    --neon-amber: #ffbe0b;
+    --neon-green: #00ff66;
+    --neon-red: #ff2a5f;
+    --panel-bg: rgba(11, 18, 38, 0.92);
+    --panel-border: #38bdf8;
+    --text-main: #f1f5f9;
+    --text-muted: #94a3b8;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-sky);
+    color: var(--text-main);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Retro Arcade Pixel Cityscape Canvas Background */
+  #city-bg {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* CRT Scanline Overlay */
+  .scanlines {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(
+      rgba(18, 16, 16, 0) 50%, 
+      rgba(0, 0, 0, 0.25) 50%
+    );
+    background-size: 100% 4px;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .screen {
+    position: relative;
+    z-index: 2;
+    display: none;
+    min-height: 100vh;
+    padding: 20px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn 0.35s ease-out;
+  }
+
+  .screen.active {
+    display: flex;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes blink {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0; }
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-6px); }
+  }
+
+  /* Arcade Typography */
+  .pixel-font {
+    font-family: 'Press Start 2P', cursive;
+    line-height: 1.5;
+  }
+
+  .retro-title {
+    font-family: 'Press Start 2P', cursive;
+    font-size: clamp(18px, 3.2vw, 34px);
+    color: var(--neon-amber);
+    text-shadow: 4px 4px 0px #b45309, 0 0 20px rgba(255, 190, 11, 0.6);
+    text-align: center;
+    margin-bottom: 12px;
+    animation: float 3s ease-in-out infinite;
+  }
+
+  .retro-subtitle {
+    font-family: 'Press Start 2P', cursive;
+    font-size: clamp(10px, 1.4vw, 13px);
+    color: var(--neon-cyan);
+    text-shadow: 2px 2px 0px #0369a1;
+    text-align: center;
+    margin-bottom: 24px;
+  }
+
+  /* Arcade Box / HUD Frame */
+  .arcade-box {
+    background: var(--panel-bg);
+    border: 4px solid var(--panel-border);
+    box-shadow: 
+      0 0 0 4px #090d16,
+      0 0 25px rgba(0, 240, 255, 0.25),
+      inset 0 0 20px rgba(0, 240, 255, 0.08);
+    border-radius: 4px;
+    padding: 24px;
+    max-width: 960px;
+    width: 100%;
+  }
+
+  /* Arcade Buttons */
+  .btn-arcade {
+    font-family: 'Press Start 2P', cursive;
+    font-size: 12px;
+    padding: 14px 22px;
+    border: 3px solid #fff;
+    background: #1d4ed8;
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 4px 4px 0px #000;
+    transition: transform 0.08s, box-shadow 0.08s, background 0.15s;
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .btn-arcade:hover:not(:disabled) {
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0px #000;
+    filter: brightness(1.15);
+  }
+
+  .btn-arcade:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 2px 2px 0px #000;
+  }
+
+  .btn-arcade:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-amber { background: #d97706; border-color: #fef08a; color: #fff; }
+  .btn-green { background: #15803d; border-color: #86efac; color: #fff; }
+  .btn-cyan  { background: #0284c7; border-color: #7dd3fc; color: #fff; }
+  .btn-red   { background: #be123c; border-color: #fda4af; color: #fff; }
+  .btn-dark  { background: #1e293b; border-color: #94a3b8; color: #e2e8f0; }
+
+  .press-start {
+    font-family: 'Press Start 2P', cursive;
+    font-size: 13px;
+    color: var(--neon-green);
+    animation: blink 1.1s infinite;
+    margin-top: 18px;
+  }
+
+  /* Branch Cards */
+  .branch-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 20px;
+    margin-top: 20px;
+  }
+
+  .branch-card {
+    background: rgba(15, 23, 42, 0.95);
+    border: 3px solid #475569;
+    padding: 22px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .branch-card:hover {
+    border-color: var(--neon-amber);
+    transform: translateY(-4px);
+    box-shadow: 0 8px 25px rgba(255, 190, 11, 0.25);
+  }
+
+  .branch-card.sim-card:hover {
+    border-color: var(--neon-green);
+    box-shadow: 0 8px 25px rgba(0, 255, 102, 0.25);
+  }
+
+  /* Top Navigation Bar inside Sub-screens */
+  .top-hud {
+    width: 100%;
+    max-width: 1020px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(9, 13, 22, 0.95);
+    border: 3px solid var(--neon-cyan);
+    padding: 10px 16px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  /* Learning Module Tabs */
+  .tab-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+    border-bottom: 2px solid #334155;
+    padding-bottom: 12px;
+  }
+
+  .tab-btn {
+    font-family: 'Press Start 2P', cursive;
+    font-size: 10px;
+    padding: 10px 14px;
+    background: #1e293b;
+    color: #94a3b8;
+    border: 2px solid #475569;
+    cursor: pointer;
+  }
+
+  .tab-btn.active {
+    background: #0284c7;
+    color: #fff;
+    border-color: var(--neon-cyan);
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.4);
+  }
+
+  .tab-content {
+    display: none;
+    line-height: 1.7;
+    font-size: 14px;
+    max-height: 62vh;
+    overflow-y: auto;
+    padding-right: 8px;
+  }
+
+  .tab-content.active {
+    display: block;
+  }
+
+  /* Custom Scrollbar */
+  .tab-content::-webkit-scrollbar { width: 8px; }
+  .tab-content::-webkit-scrollbar-track { background: #0f172a; }
+  .tab-content::-webkit-scrollbar-thumb { background: #38bdf8; }
+
+  .glossary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .term-card {
+    background: #0f172a;
+    border-left: 4px solid var(--neon-amber);
+    border-top: 1px solid #334155;
+    border-right: 1px solid #334155;
+    border-bottom: 1px solid #334155;
+    padding: 12px;
+  }
+
+  .term-title {
+    color: var(--neon-amber);
+    font-weight: 800;
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+
+  .formula-box {
+    background: #020617;
+    border: 2px dashed var(--neon-cyan);
+    padding: 12px 16px;
+    margin: 12px 0;
+    color: var(--neon-cyan);
+    font-weight: bold;
+  }
+
+  .flow-diagram {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: #090d16;
+    padding: 16px;
+    border: 2px solid #334155;
+    margin: 14px 0;
+  }
+
+  .flow-node {
+    background: #1e293b;
+    border: 2px solid var(--neon-green);
+    padding: 10px 14px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: bold;
+  }
+
+  /* Simulator Controls & Matrix */
+  .control-panel {
+    background: rgba(15, 23, 42, 0.95);
+    border: 2px solid #475569;
+    padding: 14px 18px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .radio-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .radio-pill {
+    background: #1e293b;
+    border: 2px solid #475569;
+    padding: 8px 12px;
+    cursor: pointer;
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: 0.15s;
+  }
+
+  .radio-pill:has(input:checked) {
+    border-color: var(--neon-amber);
+    background: rgba(217, 119, 6, 0.25);
+    color: #fef08a;
+    font-weight: bold;
+  }
+
+  .hud-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+    background: #090d16;
+    border: 2px solid var(--neon-amber);
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    font-size: 13px;
+  }
+
+  .stat-item span {
+    display: block;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .stat-item strong {
+    font-family: 'Press Start 2P', cursive;
+    font-size: 12px;
+    color: var(--neon-amber);
+    margin-top: 4px;
+    display: block;
+  }
+
+  .sim-arena {
+    display: flex;
+    gap: 22px;
+    justify-content: center;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .camera-viewfinder {
+    position: relative;
+    padding: 14px;
+    background: #020617;
+    border: 4px solid #334155;
+    box-shadow: inset 0 0 15px #000;
+  }
+
+  .vf-corner {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-color: var(--neon-red);
+    border-style: solid;
+  }
+  .vf-tl { top: 4px; left: 4px; border-width: 3px 0 0 3px; }
+  .vf-tr { top: 4px; right: 4px; border-width: 3px 3px 0 0; }
+  .vf-bl { bottom: 4px; left: 4px; border-width: 0 0 3px 3px; }
+  .vf-br { bottom: 4px; right: 4px; border-width: 0 3px 3px 0; }
+
+  #grid-piksel {
+    border-collapse: collapse;
+  }
+
+  #grid-piksel td {
+    width: 44px;
+    height: 40px;
+    text-align: center;
+    font-weight: 800;
+    font-size: 13px;
+    border: 1px solid #1e293b;
+    transition: background-color 0.2s, transform 0.15s;
+  }
+
+  #grid-piksel td.just-processed {
+    outline: 2px solid #fff;
+    transform: scale(1.06);
+    z-index: 3;
+    position: relative;
+  }
+
+  .dashboard-box {
+    background: #090d16;
+    border: 3px solid var(--neon-green);
+    padding: 16px;
+    min-width: 320px;
+    max-width: 410px;
+    flex: 1;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+
+  .legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: 11px;
+    color: var(--text-muted);
+    justify-content: center;
+  }
+
+  .badge-mission {
+    display: inline-block;
+    padding: 4px 8px;
+    font-family: 'Press Start 2P', cursive;
+    font-size: 10px;
+    margin-bottom: 8px;
+  }
+
+  @media (max-width: 600px) {
+    #grid-piksel td { width: 34px; height: 32px; font-size: 11px; }
+    .btn-arcade { font-size: 10px; padding: 10px 14px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="city-bg"></canvas>
+<div class="scanlines"></div>
+
+<!-- ==================== SCREEN 1: OPENING / TITLE SCREEN ==================== -->
+<section id="screen-opening" class="screen active">
+  <div class="arcade-box" style="text-align: center; max-width: 780px;">
+    <div style="color: var(--neon-green); font-size: 12px; margin-bottom: 14px; letter-spacing: 2px;">
+      [ ORGANISASI & ARSITEKTUR KOMPUTER // KELOMPOK 6 ]
+    </div>
+    <h1 class="retro-title">NIGHT PIXEL OPS</h1>
+    <div class="retro-subtitle">FOTOGRAFI KOMPUTASIONAL: SISD vs SIMD VECTOR ENGINE</div>
+    
+    <p style="color: #cbd5e1; font-size: 15px; line-height: 1.7; max-width: 640px; margin: 0 auto 22px auto;">
+      Selamat datang, Agen Fotografi Komputasional! Pernahkah kamu bertanya bagaimana kamera smartphone modern menyulap foto kota malam yang gelap gulita menjadi terang benderang dan tajam dalam sekejap mata tanpa <em>shutter lag</em>?
+      <br><br>
+      Mari pelajari arsitektur pemrosesan vektor di balik <strong>Night Mode</strong> & <strong>AI Upscaling</strong>!
+    </p>
+
+    <div style="display: flex; justify-content: center; gap: 16px; flex-wrap: wrap;">
+      <button class="btn-arcade btn-amber" onclick="goToScreen('screen-menu')">
+        ▶ START MISSION
+      </button>
+    </div>
+
+    <div class="press-start">★ INSERT COIN OR CLICK START TO CONTINUE ★</div>
+  </div>
+</section>
+
+<!-- ==================== SCREEN 2: BRANCHING MENU (2 PILIHAN) ==================== -->
+<section id="screen-menu" class="screen">
+  <div class="arcade-box" style="max-width: 860px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
+      <span class="pixel-font" style="font-size: 12px; color: var(--neon-cyan);">PILIH MODE PERMAINAN</span>
+      <button class="btn-arcade btn-dark" style="padding: 8px 12px; font-size: 10px;" onclick="goToScreen('screen-opening')">◀ TITLE SCREEN</button>
+    </div>
+
+    <p style="color: #cbd5e1; font-size: 14px; margin-top: 0;">
+      Pilih jalur misimu terlebih dahulu. Disarankan membaca <strong>Briefing Materi & Cara Main</strong> sebelum terjun mengoperasikan prosesor kamera!
+    </p>
+
+    <div class="branch-grid">
+      <!-- PILIHAN 1: BELAJAR DULU -->
+      <div class="branch-card" onclick="goToScreen('screen-learn')">
+        <div>
+          <div style="font-size: 32px; margin-bottom: 10px;">📘</div>
+          <h2 class="pixel-font" style="font-size: 14px; color: var(--neon-amber); margin: 0 0 12px 0;">
+            1. BELAJAR DULU<br>(MATERI & CARA MAIN)
+          </h2>
+          <p style="font-size: 13px; color: #cbd5e1; line-height: 1.6;">
+            Pelajari panduan bermain, kamus lengkap istilah arsitektur komputer (SISD, SIMD, Register Vektor, VADD, VMUL, Speedup, Throughput), hubungan antar-konsep, serta studi kasus nyata kamera malam perkotaan.
+          </p>
+        </div>
+        <div style="margin-top: 16px;">
+          <span class="btn-arcade btn-amber" style="width: 100%; justify-content: center; font-size: 11px;">BUKA ACADEMY ▶</span>
+        </div>
+      </div>
+
+      <!-- PILIHAN 2: LANGSUNG SIMULASI -->
+      <div class="branch-card sim-card" onclick="goToScreen('screen-sim')">
+        <div>
+          <div style="font-size: 32px; margin-bottom: 10px;">🎮</div>
+          <h2 class="pixel-font" style="font-size: 14px; color: var(--neon-green); margin: 0 0 12px 0;">
+            2. MULAI SIMULASI<br>(CITY NIGHT LAB)
+          </h2>
+          <p style="font-size: 13px; color: #cbd5e1; line-height: 1.6;">
+            Kendalikan ALU prosesor pada matriks foto kota malam 8×8 (64 piksel). Bandingkan kecepatan SISD vs SIMD (64-bit, 128-bit, 256-bit) untuk menyelesaikan pemrosesan di bawah target <strong>20 Siklus Clock</strong>!
+          </p>
+        </div>
+        <div style="margin-top: 16px;">
+          <span class="btn-arcade btn-green" style="width: 100%; justify-content: center; font-size: 11px;">MAIN SEKARANG ▶</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SCREEN 3: LEARNING & HOW TO PLAY ==================== -->
+<section id="screen-learn" class="screen">
+  <div class="top-hud">
+    <span class="pixel-font" style="font-size: 11px; color: var(--neon-amber);">📘 AKADEMI ARSITEKTUR OAK</span>
+    <div style="display: flex; gap: 8px;">
+      <button class="btn-arcade btn-dark" style="padding: 8px 12px; font-size: 10px;" onclick="goToScreen('screen-menu')">◀ MENU</button>
+      <button class="btn-arcade btn-green" style="padding: 8px 12px; font-size: 10px;" onclick="goToScreen('screen-sim')">KE SIMULASI ▶</button>
+    </div>
+  </div>
+
+  <div class="arcade-box">
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="openTab(event, 'tab-howto')">1. CARA MAIN</button>
+      <button class="tab-btn" onclick="openTab(event, 'tab-terms')">2. KAMUS ISTILAH & FUNGSI</button>
+      <button class="tab-btn" onclick="openTab(event, 'tab-relation')">3. KAITAN ANTAR-KONSEP</button>
+      <button class="tab-btn" onclick="openTab(event, 'tab-casestudy')">4. STUDI KASUS & RUMUS</button>
+    </div>
+
+    <!-- TAB 1: CARA MAIN -->
+    <div id="tab-howto" class="tab-content active">
+      <h3 class="pixel-font" style="font-size: 13px; color: var(--neon-cyan);">MISI UTAMA: CEGAH SHUTTER LAG DI MALAM HARI!</h3>
+      <p>
+        Kamu bertindak sebagai <strong>Image Signal Processor (ISP) / CPU</strong> pada kamera smartphone yang baru saja memotret pemandangan kota pada malam hari berukuran <strong>8 × 8 = 64 piksel</strong>. Foto mentah (RAW) sangat gelap (nilai kecerahan rendah antara 12–70).
+      </p>
+      <div class="formula-box">
+        🎯 SYARAT MENANG (TARGET REAL-TIME): Proses seluruh 64 piksel dalam waktu ≤ 20 SIKLUS CLOCK!
+      </div>
+      <ol style="padding-left: 20px; color: #e2e8f0;">
+        <li style="margin-bottom: 10px;">
+          <strong>Pilih Operasi Fotografi (AI Mode):</strong>
+          <ul>
+            <li><strong>Night Mode (VADD):</strong> Menambah nilai kecerahan setiap piksel (+95) agar langit, gedung, dan jalanan malam terlihat jelas.</li>
+            <li><strong>AI Upscaling (VMUL):</strong> Mengalikan intensitas piksel (×2.5 + 25) untuk meningkatkan ketajaman dan kontras detail cahaya lampu kota.</li>
+          </ul>
+        </li>
+        <li style="margin-bottom: 10px;">
+          <strong>Pilih Arsitektur CPU (Lebar Register Vektor):</strong>
+          <ul>
+            <li><strong>SISD (1 Piksel/Siklus):</strong> Memproses piksel satu per satu secara berurutan (butuh 64 siklus → <em>Gagal/Shutter Lag!</em>).</li>
+            <li><strong>SIMD 64-bit (4 Piksel/Siklus):</strong> Memproses 4 piksel serentak (butuh 16 siklus → <em>Berhasil!</em>).</li>
+            <li><strong>SIMD 128-bit (8 Piksel/Siklus):</strong> Memproses 1 baris penuh (8 piksel) sekaligus (butuh 8 siklus → <em>Berhasil!</em>).</li>
+            <li><strong>SIMD 256-bit (16 Piksel/Siklus):</strong> Memproses 2 baris (16 piksel) sekaligus (butuh 4 siklus → <em>Super Cepat!</em>).</li>
+          </ul>
+        </li>
+        <li>
+          <strong>Jalankan & Amati Dashboard:</strong> Klik <em>"Proses 1 Siklus (Step)"</em> untuk melihat eksekusi langkah demi langkah, atau <em>"Jalankan Otomatis"</em> untuk melihat hasil akhir <strong>Speedup Factor</strong> dan <strong>Throughput</strong>.
+        </li>
+      </ol>
+    </div>
+
+    <!-- TAB 2: KAMUS ISTILAH LENGKAP -->
+    <div id="tab-terms" class="tab-content">
+      <h3 class="pixel-font" style="font-size: 13px; color: var(--neon-amber);">KAMUS LENGKAP ISTILAH & KEGUNAANNYA</h3>
+      <p>Berikut adalah seluruh komponen perangkat keras dan konsep pemrosesan gambar yang bekerja di dalam simulasi ini:</p>
+      
+      <div class="glossary-grid">
+        <div class="term-card">
+          <div class="term-title">1. Piksel & Matriks Citra (8×8)</div>
+          <div>Elemen terkecil penyusun gambar digital. Setiap piksel menyimpan angka intensitas cahaya (<strong>0 = hitam pekat</strong> hingga <strong>255 = putih terang</strong>).</div>
+        </div>
+        <div class="term-card">
+          <div class="term-title">2. SISD (Single Instruction, Single Data)</div>
+          <div>Arsitektur prosesor skalar tradisional (Taksonomi Flynn). Satu instruksi CPU hanya memproses <strong>satu data piksel</strong> dalam satu siklus clock.</div>
+        </div>
+        <div class="term-card">
+          <div class="term-title">3. SIMD (Single Instruction, Multiple Data)</div>
+          <div>Arsitektur pemrosesan vektor paralel. <strong>Satu instruksi tunggal</strong> diterapkan serentak ke <strong>banyak piksel sekaligus</strong> dalam satu siklus clock.</div>
+        </div>
+        <div class="term-card">
+          <div class="term-title">4. Vector Register & Vector Lane</div>
+          <div>Register lebar khusus di CPU (64-bit, 128-bit, 256-bit) yang terbagi menjadi beberapa jalur (<em>lane</em>) untuk menampung banyak piksel sekaligus.</div>
+        </div>
+        <div class="term-card">
+          <div class="term-title">5. VADD (Vector Addition)</div>
+          <div>Instruksi bahasa rakitan (<em>assembly</em>) SIMD untuk menjumlahkan satu nilai konstanta ke banyak elemen vektor secara paralel. Digunakan pada <strong>Night Mode</strong>.</div>
+        </div>
+        <div class="term-card">
+          <div class="term-title">6. VMUL (Vector Multiplication)</div>
+          <div>Instruksi SIMD untuk mengalikan banyak elemen piksel secara serentak dengan bobot filter/kernel. Digunakan pada <strong>AI Upscaling & Sharpening</strong>.</div>
+        </div>
+        <div class="term-card">
+          <div class="term-title">7. Siklus Clock (Clock Cycle)</div>
+          <div>Detak waktu terkecil CPU untuk mengeksekusi instruksi. Semakin sedikit siklus clock yang dipakai, semakin cepat kamera selesai memotret.</div>
+        </div>
+        <div class="term-card">
+          <div class="term-title">8. Shutter Lag</div>
+          <div>Jeda/keterlambatan kamera saat memproses foto. Terjadi jika siklus clock melewati batas waktu nyata (dalam game ini > 20 siklus), menyebabkan foto blur.</div>
+        </div>
+        <div class="term-card">
+          <div class="term-title">9. Speedup Factor (S)</div>
+          <div>Rasio seberapa kali lipat arsitektur SIMD lebih cepat dibandingkan SISD untuk menyelesaikan beban kerja yang sama.</div>
+        </div>
+        <div class="term-card">
+          <div class="term-title">10. Throughput</div>
+          <div>Jumlah beban kerja (piksel) yang berhasil diselesaikan oleh prosesor dalam setiap satu satuan waktu (1 siklus clock).</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: KAITAN ANTAR-KONSEP -->
+    <div id="tab-relation" class="tab-content">
+      <h3 class="pixel-font" style="font-size: 13px; color: var(--neon-green);">BAGAIMANA SEMUA KONSEP SALING TERHUBUNG?</h3>
+      <p>
+        Dalam Organisasi & Arsitektur Komputer (OAK), perangkat lunak (aplikasi kamera) tidak bisa berjalan cepat tanpa dukungan struktur perangkat keras (ALU & Register) yang tepat. Berikut alur keterkaitannya:
+      </p>
+
+      <div class="flow-diagram">
+        <div class="flow-node" style="border-color: var(--neon-amber);">📸 Sensor Kamera<br><span style="color:#94a3b8;font-weight:normal;">Menangkap 64 Piksel Gelap</span></div>
+        <span style="color:var(--neon-cyan);font-weight:bold;">➔</span>
+        <div class="flow-node" style="border-color: var(--neon-cyan);">📦 Vector Register<br><span style="color:#94a3b8;font-weight:normal;">Memuat 4 / 8 / 16 Piksel</span></div>
+        <span style="color:var(--neon-cyan);font-weight:bold;">➔</span>
+        <div class="flow-node" style="border-color: var(--neon-green);">⚡ SIMD ALU<br><span style="color:#94a3b8;font-weight:normal;">Eksekusi VADD / VMUL</span></div>
+        <span style="color:var(--neon-cyan);font-weight:bold;">➔</span>
+        <div class="flow-node" style="border-color: #f472b6;">🖼️ Hasil Foto Malam<br><span style="color:#94a3b8;font-weight:normal;">Terang, Tajam & Bebas Lag</span></div>
+      </div>
+
+      <ul style="line-height: 1.8;">
+        <li><strong>Kaitan Data Paralel & SIMD:</strong> Pada foto kota malam, setiap piksel mengalami rumus matematis yang <em>sama persis</em> (misalnya semua piksel ditambah +95). Karena sifat operasinya seragam (<em>Data-Level Parallelism</em>), arsitektur <strong>SIMD</strong> sangat cocok karena Control Unit cukup mendekode 1 instruksi untuk menggerakkan banyak ALU sekaligus.</li>
+        <li><strong>Kaitan Lebar Register & Siklus Clock:</strong> Jika lebar register dinaikkan dari 64-bit (4 piksel) ke 128-bit (8 piksel), jumlah piksel per siklus (<em>Throughput</em>) berlipat ganda, sehingga total <em>Siklus Clock</em> turun setengahnya.</li>
+        <li><strong>Kaitan dengan Arsitektur Nyata:</strong> Di dunia nyata, teknologi ini diimplementasikan melalui ekstensi <strong>ARM NEON</strong> (pada chipset smartphone seperti Snapdragon/Apple A-Series) serta <strong>Intel AVX-2 / AVX-512</strong> pada prosesor PC.</li>
+      </ul>
+    </div>
+
+    <!-- TAB 4: STUDI KASUS & RUMUS -->
+    <div id="tab-casestudy" class="tab-content">
+      <h3 class="pixel-font" style="font-size: 13px; color: var(--neon-cyan);">STUDI KASUS: MEMOTRET GEDUNG KOTA DI MALAM HARI</h3>
+      <p>
+        Bayangkan kamu berdiri di jalanan kota pada malam hari dan memotret gedung bertingkat dengan lampu jendela, bulan, dan bintang. Objek pada foto memiliki tingkat pencahayaan yang sangat kontras:
+      </p>
+      <ul>
+        <li><strong>Langit Malam (S = 12) & Jalan Aspal (R = 15):</strong> Hampir hitam pekat karena minim cahaya.</li>
+        <li><strong>Dinding Gedung (G = 20):</strong> Terlihat samar-samar di kegelapan.</li>
+        <li><strong>Bulan (M = 65), Bintang (B = 55), & Jendela Lampu (J = 70):</strong> Sumber cahaya utama yang redup akibat <em>exposure</em> singkat.</li>
+      </ul>
+
+      <h4 style="color: var(--neon-amber); margin-bottom: 6px;">1. Skenario Night Mode (Instruksi VADD)</h4>
+      <p style="margin-top: 0;">
+        Jika kamera hanya memakai <strong>SISD</strong>, memproses 64 piksel butuh <strong>64 siklus clock</strong> (pada kamera 12 Megapiksel asli, ini setara jutaan siklus yang membuat tangan pengguna bergetar dan foto menjadi <em>blur</em>). Dengan <strong>SIMD 128-bit (8 lane)</strong>, 1 baris penuh gambar (8 piksel) langsung diterangkan serentak menggunakan instruksi <code>VADD</code> sehingga selesai hanya dalam <strong>8 siklus clock</strong>.
+      </p>
+
+      <h4 style="color: var(--neon-amber); margin-bottom: 6px;">2. Skenario AI Upscaling (Instruksi VMUL)</h4>
+      <p style="margin-top: 0;">
+        Saat foto kota diperbesar (<em>zoom</em>), tepi gedung dan jendela menjadi pecah. Algoritma AI Upscaling mengalikan setiap piksel dengan bobot ketajaman (<code>VMUL</code>). Pada mode <strong>SIMD 256-bit (16 lane)</strong>, 16 piksel dikalikan sekaligus dalam 1 detak clock, menyelesaikan 64 piksel hanya dalam <strong>4 siklus clock</strong>!
+      </p>
+
+      <div class="formula-box">
+        📐 RUMUS EVALUASI PERFORMA DALAM SIMULASI:<br><br>
+        • Siklus Clock SIMD = ⌈ Total Piksel (64) ÷ Lebar Vector Lane ⌉<br>
+        • Speedup Factor (S) = Siklus Clock SISD (64) ÷ Siklus Clock SIMD<br>
+        • Throughput = Total Piksel (64) ÷ Siklus Clock yang Digunakan
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SCREEN 4: INTERACTIVE SIMULATION ==================== -->
+<section id="screen-sim" class="screen">
+  <div class="top-hud">
+    <span class="pixel-font" style="font-size: 11px; color: var(--neon-green);">🎮 CITY NIGHT CAMERA SIMULATOR</span>
+    <div style="display: flex; gap: 8px;">
+      <button class="btn-arcade btn-amber" style="padding: 8px 12px; font-size: 10px;" onclick="goToScreen('screen-learn')">📘 MATERI</button>
+      <button class="btn-arcade btn-dark" style="padding: 8px 12px; font-size: 10px;" onclick="goToScreen('screen-menu')">◀ MENU</button>
+    </div>
+  </div>
+
+  <div class="arcade-box">
+    <!-- Control Panel -->
+    <div class="control-panel">
+      <div class="radio-group">
+        <strong style="color: var(--neon-cyan); min-width: 175px;">1. OPERASI AI:</strong>
+        <label class="radio-pill">
+          <input type="radio" name="op" value="night" checked onchange="resetSim()">
+          🌙 Night Mode (VADD: +95 Kecerahan)
+        </label>
+        <label class="radio-pill">
+          <input type="radio" name="op" value="upscale" onchange="resetSim()">
+          🔍 AI Upscaling (VMUL: ×2.5 Ketajaman)
+        </label>
+      </div>
+
+      <div class="radio-group">
+        <strong style="color: var(--neon-cyan); min-width: 175px;">2. ARSITEKTUR CPU:</strong>
+        <label class="radio-pill">
+          <input type="radio" name="lane" value="1" onchange="resetSim()">
+          SISD (1 Piksel)
+        </label>
+        <label class="radio-pill">
+          <input type="radio" name="lane" value="4" onchange="resetSim()">
+          SIMD 64-bit (4 Piksel)
+        </label>
+        <label class="radio-pill">
+          <input type="radio" name="lane" value="8" checked onchange="resetSim()">
+          SIMD 128-bit (8 Piksel)
+        </label>
+        <label class="radio-pill">
+          <input type="radio" name="lane" value="16" onchange="resetSim()">
+          SIMD 256-bit (16 Piksel)
+        </label>
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
+      <button class="btn-arcade btn-cyan" id="btn-step" onclick="stepSim()">⏭ PROSES 1 SIKLUS (STEP)</button>
+      <button class="btn-arcade btn-green" id="btn-auto" onclick="autoSim()">⚡ JALANKAN OTOMATIS</button>
+      <button class="btn-arcade btn-red" onclick="resetSim()">↺ RESET</button>
+    </div>
+
+    <!-- Real-time HUD Stats -->
+    <div class="hud-stats">
+      <div class="stat-item">
+        <span>PIKSEL SELESAI</span>
+        <strong id="hud-pixels">0 / 64</strong>
+      </div>
+      <div class="stat-item">
+        <span>SIKLUS CLOCK (TARGET ≤ 20)</span>
+        <strong id="hud-cycles">0 SIKLUS</strong>
+      </div>
+      <div class="stat-item">
+        <span>LEBAR VECTOR LANE</span>
+        <strong id="hud-lane">8 PIKSEL/CLK</strong>
+      </div>
+      <div class="stat-item">
+        <span>INSTRUKSI AKTIF</span>
+        <strong id="hud-inst">VADD</strong>
+      </div>
+    </div>
+
+    <!-- Arena: Viewfinder Grid + Analytical Dashboard -->
+    <div class="sim-arena">
+      <div>
+        <div class="camera-viewfinder">
+          <div class="vf-corner vf-tl"></div>
+          <div class="vf-corner vf-tr"></div>
+          <div class="vf-corner vf-bl"></div>
+          <div class="vf-corner vf-br"></div>
+          <table id="grid-piksel"></table>
+        </div>
+        <div class="legend-bar">
+          <span>🌙 Bulan (65)</span> •
+          <span>⭐ Bintang (55)</span> •
+          <span>🏢 Gedung (20)</span> •
+          <span>🪟 Lampu (70)</span> •
+          <span>🛣️ Jalan (15)</span>
+        </div>
+      </div>
+
+      <div class="dashboard-box" id="dashboard"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+// ==================== PIXEL CITYSCAPE BACKGROUND CANVAS ====================
+const canvas = document.getElementById('city-bg');
+const ctx = canvas.getContext('2d');
+let stars = [];
+let buildings = [];
+
+function initCityBg() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  
+  stars = [];
+  for (let i = 0; i < 75; i++) {
+    stars.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * (canvas.height * 0.65),
+      size: Math.random() > 0.7 ? 3 : 2,
+      blinkSpeed: 0.02 + Math.random() * 0.04,
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+
+  buildings = [];
+  let x = 0;
+  while (x < canvas.width) {
+    const w = 48 + Math.floor(Math.random() * 54);
+    const h = 110 + Math.floor(Math.random() * 210);
+    const windows = [];
+    for (let wx = x + 10; wx < x + w - 12; wx += 14) {
+      for (let wy = canvas.height - h + 16; wy < canvas.height - 20; wy += 18) {
+        if (Math.random() > 0.42) {
+          windows.push({ x: wx, y: wy, lit: Math.random() > 0.35 });
+        }
+      }
+    }
+    buildings.push({ x, w, h, color: Math.random() > 0.5 ? '#0f172a' : '#131c31', windows });
+    x += w - 4;
+  }
+}
+
+function drawCityBg(time) {
+  ctx.fillStyle = '#070b19';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Pixel Moon
+  const moonX = canvas.width * 0.14;
+  const moonY = canvas.height * 0.16;
+  ctx.fillStyle = '#fef08a';
+  ctx.fillRect(moonX, moonY, 36, 36);
+  ctx.fillStyle = '#070b19';
+  ctx.fillRect(moonX + 12, moonY - 4, 28, 28);
+
+  // Twinkling Pixel Stars
+  stars.forEach(s => {
+    const alpha = 0.35 + 0.65 * Math.abs(Math.sin(time * s.blinkSpeed + s.phase));
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+    ctx.fillRect(s.x, s.y, s.size, s.size);
+  });
+
+  // Pixel Buildings & Windows
+  buildings.forEach(b => {
+    ctx.fillStyle = b.color;
+    ctx.fillRect(b.x, canvas.height - b.h, b.w, b.h);
+    ctx.strokeStyle = '#1e293b';
+    ctx.strokeRect(b.x, canvas.height - b.h, b.w, b.h);
+
+    b.windows.forEach(win => {
+      ctx.fillStyle = win.lit ? '#f59e0b' : '#1e293b';
+      ctx.fillRect(win.x, win.y, 7, 10);
+    });
+  });
+
+  requestAnimationFrame(drawCityBg);
+}
+
+window.addEventListener('resize', initCityBg);
+initCityBg();
+requestAnimationFrame(drawCityBg);
+
+// ==================== NAVIGATION & TABS ====================
+function goToScreen(screenId) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(screenId).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+function openTab(evt, tabId) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  evt.currentTarget.classList.add('active');
+}
+
+// ==================== SIMD SIMULATION ENGINE ====================
+const PETA_KOTA = [
+  ["S", "M", "S", "S", "B", "S", "S", "S"],
+  ["S", "S", "S", "S", "S", "S", "B", "S"],
+  ["S", "S", "G", "G", "S", "S", "S", "S"],
+  ["S", "S", "G", "J", "S", "G", "G", "S"],
+  ["G", "G", "G", "G", "S", "G", "J", "G"],
+  ["G", "J", "G", "J", "G", "G", "G", "G"],
+  ["G", "G", "G", "G", "G", "J", "G", "G"],
+  ["R", "R", "R", "R", "R", "R", "R", "R"]
+];
+
+const NILAI_AWAL = { "S": 12, "M": 65, "B": 55, "G": 20, "J": 70, "R": 15 };
+
+const WARNA_GELAP = {
+  "S": ["#090d16", "#64748b"], "M": ["#3f3f46", "#d4d4d8"], "B": ["#27272a", "#a1a1aa"],
+  "G": ["#18181b", "#71717a"], "J": ["#422006", "#ca8a04"], "R": ["#111827", "#6b7280"]
+};
+
+const WARNA_NIGHT = {
+  "S": ["#1d4ed8", "#ffffff"], "M": ["#fef08a", "#854d0e"], "B": ["#fde047", "#854d0e"],
+  "G": ["#475569", "#ffffff"], "J": ["#facc15", "#1e293b"], "R": ["#334155", "#f8fafc"]
+};
+
+const WARNA_UPSCALE = {
+  "S": ["#0284c7", "#ffffff"], "M": ["#ffffff", "#0f172a"], "B": ["#fef9c3", "#0f172a"],
+  "G": ["#64748b", "#ffffff"], "J": ["#fbbf24", "#000000"], "R": ["#475569", "#ffffff"]
+};
+
+let selesai = 0;
+let siklus = 0;
+let nilai = [];
+let timer = null;
+let lastBatchStart = -1;
+let lastBatchEnd = -1;
+
+function getOp() { return document.querySelector('input[name="op"]:checked').value; }
+function getLane() { return parseInt(document.querySelector('input[name="lane"]:checked').value); }
+
+function resetSim() {
+  if (timer) { clearInterval(timer); timer = null; }
+  selesai = 0;
+  siklus = 0;
+  lastBatchStart = -1;
+  lastBatchEnd = -1;
+  nilai = PETA_KOTA.map(row => row.map(k => NILAI_AWAL[k]));
+  document.getElementById("btn-step").disabled = false;
+  document.getElementById("btn-auto").disabled = false;
+  render();
+}
+
+function stepSim() {
+  if (selesai >= 64) return;
+  const lane = getLane();
+  const op = getOp();
+  siklus++;
+  lastBatchStart = selesai;
+
+  for (let i = 0; i < lane && selesai < 64; i++) {
+    const r = Math.floor(selesai / 8);
+    const c = selesai % 8;
+    const lama = nilai[r][c];
+    nilai[r][c] = (op === "night")
+      ? Math.min(255, lama + 95)
+      : Math.min(255, Math.floor(lama * 2.5 + 25));
+    selesai++;
+  }
+  lastBatchEnd = selesai - 1;
+
+  if (selesai >= 64) {
+    if (timer) { clearInterval(timer); timer = null; }
+    document.getElementById("btn-step").disabled = true;
+    document.getElementById("btn-auto").disabled = true;
+  }
+  render();
+}
+
+function autoSim() {
+  if (timer || selesai >= 64) return;
+  timer = setInterval(stepSim, 240);
+}
+
+function render() {
+  const op = getOp();
+  const lane = getLane();
+  const palet = (op === "night") ? WARNA_NIGHT : WARNA_UPSCALE;
+  const instCode = (op === "night") ? "VADD (+95)" : "VMUL (×2.5)";
+
+  document.getElementById("hud-pixels").innerText = `${selesai} / 64`;
+  document.getElementById("hud-cycles").innerText = `${siklus} SIKLUS`;
+  document.getElementById("hud-cycles").style.color = (siklus > 20) ? "var(--neon-red)" : "var(--neon-amber)";
+  document.getElementById("hud-lane").innerText = `${lane} PIKSEL/CLK`;
+  document.getElementById("hud-inst").innerText = instCode;
+
+  let tbl = "";
+  for (let r = 0; r < 8; r++) {
+    tbl += "<tr>";
+    for (let c = 0; c < 8; c++) {
+      const idx = r * 8 + c;
+      const jenis = PETA_KOTA[r][c];
+      const [bg, fg] = (idx < selesai) ? palet[jenis] : WARNA_GELAP[jenis];
+      const highlight = (idx >= lastBatchStart && idx <= lastBatchEnd) ? 'class="just-processed"' : '';
+      tbl += `<td ${highlight} style="background:${bg};color:${fg};">${nilai[r][c]}</td>`;
+    }
+    tbl += "</tr>";
+  }
+  document.getElementById("grid-piksel").innerHTML = tbl;
+
+  const namaOp = (op === "night") ? "Night Mode (Vector ADD)" : "AI Upscaling (Vector MUL)";
+  const instFull = (op === "night") ? "VADD (Vector Addition)" : "VMUL (Vector Multiplication)";
+
+  if (selesai < 64) {
+    document.getElementById("dashboard").innerHTML = `
+      <div class="badge-mission" style="background:#1e3a8a; color:#93c5fd;">STATUS: MENUNGGU EKSEKUSI</div><br>
+      <strong style="color:var(--neon-cyan);">=== TELEMETRI PROSESOR ===</strong><br><br>
+      • <b>Operasi AI:</b> ${namaOp}<br>
+      • <b>Instruksi SIMD:</b> ${instFull}<br>
+      • <b>Register Aktif:</b> ${lane === 1 ? 'Skalar 16-bit (SISD)' : `Vektor ${lane * 16}-bit (${lane} Lane)`}<br>
+      • <b>Progres Citra:</b> ${selesai} / 64 piksel (${Math.round((selesai/64)*100)}%)<br>
+      • <b>Siklus Berjalan:</b> ${siklus} siklus clock<br><br>
+      <div style="color:#94a3b8; font-size:12px; border-top:1px dashed #334155; padding-top:8px;">
+        💡 <i>Tip:</i> Kotak piksel dengan garis tepi putih adalah batch yang baru saja diproses serentak dalam 1 siklus clock!
+      </div>
+    `;
+  } else {
+    const speedup = (64 / siklus).toFixed(1);
+    const ok = siklus <= 20;
+    const badge = ok
+      ? '<div class="badge-mission" style="background:#14532d; color:#86efac; border:1px solid #22c55e;">★ MISSION ACCOMPLISHED!</div>'
+      : '<div class="badge-mission" style="background:#7f1d1d; color:#fca5a5; border:1px solid #ef4444;">✖ MISSION FAILED (SHUTTER LAG)</div>';
+    const verdict = ok
+      ? '<span style="color:var(--neon-green); font-weight:bold;">TEPAT WAKTU (≤ 20 Siklus)</span>'
+      : '<span style="color:var(--neon-red); font-weight:bold;">TERLAMBAT (> 20 Siklus)</span>';
+
+    document.getElementById("dashboard").innerHTML = `
+      ${badge}<br>
+      <strong style="color:var(--neon-amber);">=== LAPORAN PERFORMA AKHIR ===</strong><br><br>
+      • <b>Hasil Kamera:</b> ${verdict}<br>
+      • <b>Operasi AI:</b> ${namaOp}<br>
+      • <b>Instruksi SIMD:</b> ${instFull}<br>
+      • <b>Total Piksel:</b> 64 piksel (Matriks 8×8)<br>
+      • <b>Siklus Dipakai:</b> <span style="color:var(--neon-amber); font-weight:bold;">${siklus} siklus</span> (SISD: 64)<br>
+      • <b>Speedup Factor:</b> <span style="color:var(--neon-cyan); font-weight:bold;">${speedup}×</span> lebih cepat<br>
+      • <b>Throughput:</b> <span style="color:var(--neon-green); font-weight:bold;">${speedup} piksel / siklus</span>
+    `;
+  }
+}
+
+resetSim();
+</script>
+</body>
+</html>
